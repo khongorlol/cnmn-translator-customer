@@ -72,6 +72,9 @@ jobs:
           plugins = {f"Contents/Windows/{tfm}/CmnCadTranslator.dll" for tfm in ("net48","net8.0","net10.0")}
           protected = plugins | {eng + "cnmn-engine.dll"}
           allowed = protected | {"PackageContents.xml", "Contents/version.json", "Contents/protection.json"}
+          manager = "Contents/Manager/CMNManager.exe"
+          if tuple(map(int, numeric.split("."))) >= (0,6,13):
+              allowed.add(manager)
           allowed |= {eng + n for n in ["version.json","cmn_base_glossary.json","cnmn-engine.exe","cnmn-engine.runtimeconfig.json","cnmn-engine.deps.json","cnmn-settings.json","createdump.exe","glossary.xlsx"]}
           with zipfile.ZipFile(pkg) as archive:
               require(0 < len(archive.infolist()) <= 2000 and sum(x.file_size for x in archive.infolist()) <= 512*1024**2, "Invalid bundle size")
@@ -98,6 +101,8 @@ jobs:
               require(ElementTree.fromstring(get("PackageContents.xml")).get("AppVersion") == numeric, "Plugin version mismatch")
               for key in ("Contents/version.json",eng+"version.json"):
                   meta = json.loads(get(key))
+                  if manager in allowed:
+                      require(sha(get(manager)) == meta.get("managerSha256"), "Manager checksum mismatch")
                   require(meta["version"] == meta["pluginVersion"] == version and meta["engineVersion"] == numeric, "Tag and binary version differ")
               proof = json.loads(get("Contents/protection.json"))
               hashes = {x["path"]: x["sha256"] for x in proof["assemblies"]}
